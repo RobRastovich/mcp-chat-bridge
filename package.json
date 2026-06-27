@@ -1,0 +1,25 @@
+{
+  "name": "mcp-chat-bridge",
+  "version": "1.0.0",
+  "description": "Generic chat bridge that connects any frontend to any MCP server via Anthropic Claude",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "lambda:build": "npm install && sam build",
+    "lambda:deploy": "sam deploy",
+    "lambda:local": "sam local start-api"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "@modelcontextprotocol/sdk": "^1.0.4",
+    "cors": "^2.8.5",
+    "dotenv": "^17.4.2",
+    "express": "^4.18.2",
+    "serverless-http": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

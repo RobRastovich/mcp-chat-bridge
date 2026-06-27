@@ -1,0 +1,48 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: MCP Chat Bridge — generic Claude + MCP chat backend
+
+Globals:
+  Function:
+    Timeout: 60
+    Runtime: nodejs20.x
+    Architectures:
+      - x86_64
+
+Parameters:
+  AnthropicApiKey:
+    Type: String
+    Description: Anthropic API key
+    NoEcho: true
+  AnthropicModel:
+    Type: String
+    Description: Claude model
+    Default: claude-3-5-sonnet-20241022
+
+Resources:
+  McpChatBridgeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: src/lambda.handler
+      Events:
+        ChatApi:
+          Type: Api
+          Properties:
+            Path: /{proxy+}
+            Method: ANY
+        ChatApiRoot:
+          Type: Api
+          Properties:
+            Path: /
+            Method: ANY
+      Environment:
+        Variables:
+          ANTHROPIC_API_KEY: !Ref AnthropicApiKey
+          ANTHROPIC_MODEL: !Ref AnthropicModel
+          # Add MCP_SERVER_* entries here or via AWS console/CLI after deploy
+
+Outputs:
+  McpChatBridgeApiUrl:
+    Description: API Gateway endpoint URL
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/prod'

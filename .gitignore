@@ -1,0 +1,6 @@
+node_modules/
+.env
+.aws-sam/
+.serverless/
+.DS_Store
+*.log

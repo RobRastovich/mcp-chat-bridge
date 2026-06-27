@@ -18,6 +18,10 @@ Parameters:
     Type: String
     Description: Claude model
     Default: claude-3-5-sonnet-20241022
+  LandFinanceApiEndpoint:
+    Type: String
+    Description: Land Finance API endpoint URL
+    Default: https://8awyspwm22.execute-api.us-west-2.amazonaws.com/prod
 
 Resources:
   McpChatBridgeFunction:
@@ -40,7 +44,7 @@ Resources:
         Variables:
           ANTHROPIC_API_KEY: !Ref AnthropicApiKey
           ANTHROPIC_MODEL: !Ref AnthropicModel
-          # Add MCP_SERVER_* entries here or via AWS console/CLI after deploy
+          MCP_SERVER_LAND_FINANCE: !Sub '{"name":"Land Finance","description":"Land development finance app","command":"node","args":["mcp-servers/land-finance/src/index.js"],"env":{"LAND_FINANCE_API_ENDPOINT":"${LandFinanceApiEndpoint}"},"userTokenEnvVar":"LAND_FINANCE_API_TOKEN"}'
 
 Outputs:
   McpChatBridgeApiUrl:

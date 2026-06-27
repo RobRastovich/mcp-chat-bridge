@@ -1,0 +1,14 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "mcp-chat-bridge"
+resolve_s3 = true
+s3_prefix = "mcp-chat-bridge"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+disable_rollback = true
+parameter_overrides = "AnthropicModel=\"claude-3-5-sonnet-20241022\""
+image_repositories = []
+
+[default.global.parameters]
+region = "us-west-2"

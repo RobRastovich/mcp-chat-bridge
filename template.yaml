@@ -4,7 +4,8 @@ Description: MCP Chat Bridge — generic Claude + MCP chat backend
 
 Globals:
   Function:
-    Timeout: 60
+    Timeout: 120
+    MemorySize: 512
     Runtime: nodejs20.x
     Architectures:
       - x86_64
@@ -21,7 +22,7 @@ Parameters:
   LandFinanceApiEndpoint:
     Type: String
     Description: Land Finance API endpoint URL
-    Default: https://8awyspwm22.execute-api.us-west-2.amazonaws.com/prod
+    Default: https://lpu3ijs3si.execute-api.us-west-2.amazonaws.com/prod
 
 Resources:
   McpChatBridgeFunction:
@@ -46,7 +47,31 @@ Resources:
           ANTHROPIC_MODEL: !Ref AnthropicModel
           MCP_SERVER_LAND_FINANCE: !Sub '{"name":"Land Finance","description":"Land development finance app","command":"node","args":["mcp-servers/land-finance/src/index.js"],"env":{"LAND_FINANCE_API_ENDPOINT":"${LandFinanceApiEndpoint}"},"userTokenEnvVar":"LAND_FINANCE_API_TOKEN"}'
 
+  McpChatBridgeFunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      AuthType: NONE
+      Cors:
+        AllowOrigins:
+          - '*'
+        AllowMethods:
+          - '*'
+        AllowHeaders:
+          - '*'
+      TargetFunctionArn: !GetAtt McpChatBridgeFunction.Arn
+
+  McpChatBridgeFunctionUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpChatBridgeFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
 Outputs:
   McpChatBridgeApiUrl:
     Description: API Gateway endpoint URL
     Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/prod'
+  McpChatBridgeFunctionUrl:
+    Description: Lambda Function URL (no 29s timeout limit)
+    Value: !GetAtt McpChatBridgeFunctionUrl.FunctionUrl

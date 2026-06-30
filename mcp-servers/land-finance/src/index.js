@@ -50,7 +50,7 @@ server.tool(
   {},
   async () => {
     try {
-      const communities = await apiCall('/api/communities');
+      const communities = await apiCall('/api/projects');
       return {
         content: [{
           type: 'text',
@@ -77,7 +77,7 @@ server.tool(
   },
   async ({ community_id }) => {
     try {
-      const community = await apiCall(`/api/communities/${community_id}`);
+      const community = await apiCall(`/api/projects/${community_id}`);
       return {
         content: [{
           type: 'text',
@@ -106,7 +106,7 @@ server.tool(
   },
   async ({ name, location, description }) => {
     try {
-      const community = await apiCall('/api/communities', {
+      const community = await apiCall('/api/projects', {
         method: 'POST',
         body: JSON.stringify({ name, location, description }),
       });
@@ -138,7 +138,7 @@ server.tool(
   },
   async ({ community_id, name, description }) => {
     try {
-      const community = await apiCall(`/api/communities/${community_id}`, {
+      const community = await apiCall(`/api/projects/${community_id}`, {
         method: 'PUT',
         body: JSON.stringify({ name, description }),
       });
@@ -175,7 +175,7 @@ server.tool(
   },
   async ({ community_id, name, contact_name, contact_email, contact_phone, notes }) => {
     try {
-      const builder = await apiCall(`/api/communities/${community_id}/builders`, {
+      const builder = await apiCall(`/api/projects/${community_id}/builders`, {
         method: 'POST',
         body: JSON.stringify({ name, contact_name, contact_email, contact_phone, notes }),
       });
@@ -207,7 +207,7 @@ server.tool(
   },
   async ({ community_id }) => {
     try {
-      const contracts = await apiCall(`/api/communities/${community_id}/contracts`);
+      const contracts = await apiCall(`/api/projects/${community_id}/contracts`);
       return {
         content: [{
           type: 'text',
@@ -243,7 +243,7 @@ server.tool(
   },
   async ({ community_id, builder_id, lot_size_label, ff_width, ff_price, total_qty, escalator_rate, escalator_start, em_pct, notes }) => {
     try {
-      const contract = await apiCall(`/api/communities/${community_id}/contracts`, {
+      const contract = await apiCall(`/api/projects/${community_id}/contracts`, {
         method: 'POST',
         body: JSON.stringify({
           builder_id,

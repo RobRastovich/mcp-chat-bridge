@@ -7,7 +7,7 @@ s3_prefix = "mcp-chat-bridge"
 confirm_changeset = true
 capabilities = "CAPABILITY_IAM"
 disable_rollback = true
-parameter_overrides = "AnthropicModel=\"claude-sonnet-4-5-20250929\""
+parameter_overrides = "AnthropicModel=\"claude-sonnet-4-5-20250929\" LandFinanceApiEndpoint=\"https://lpu3ijs3si.execute-api.us-west-2.amazonaws.com/prod\""
 image_repositories = []
 
 [default.global.parameters]

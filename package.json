@@ -9,7 +9,9 @@
     "dev": "node --watch src/server.js",
     "lambda:build": "npm install && sam build",
     "lambda:deploy": "sam deploy",
-    "lambda:local": "sam local start-api"
+    "lambda:local": "sam local start-api",
+    "sync": "bash scripts/sync-mcp-server.sh",
+    "sync:deploy": "bash scripts/sync-mcp-server.sh --deploy"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

@@ -8,6 +8,22 @@ import { z } from 'zod';
 const API_ENDPOINT = process.env.LAND_FINANCE_API_ENDPOINT || 'http://localhost:4000';
 const API_TOKEN = process.env.LAND_FINANCE_API_TOKEN;
 
+// Date helpers (no external deps)
+function parseDate(dateStr) {
+  const [year, month, day] = dateStr.split('T')[0].split('-').map(Number);
+  return new Date(year, month - 1, day || 1);
+}
+
+function monthsBetween(startStr, endStr) {
+  const start = parseDate(startStr);
+  const end = parseDate(endStr);
+  return Math.max(0, (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth()));
+}
+
+function formatMonth(dateStr) {
+  return dateStr.split('T')[0].slice(0, 7);
+}
+
 // Helper function to make authenticated API calls
 async function apiCall(endpoint, options = {}) {
   const headers = {
@@ -21,19 +37,12 @@ async function apiCall(endpoint, options = {}) {
     headers,
   });
 
-  const text = await response.text();
-
   if (!response.ok) {
-    let message = response.statusText;
-    try { message = JSON.parse(text).message || message; } catch {}
-    throw new Error(`API error: ${response.status} ${message}`);
+    const error = await response.json().catch(() => ({ message: response.statusText }));
+    throw new Error(error.message || `API error: ${response.status}`);
   }
 
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error(`Invalid JSON from API: ${text.slice(0, 200)}`);
-  }
+  return response.json();
 }
 
 // Create MCP server
@@ -370,6 +379,155 @@ server.tool(
   }
 );
 
+// ── Earnest Money & Revenue Chart Tools ─────────────────────
+
+server.tool(
+  'list_earnest_money',
+  'List all earnest money entries for a contract',
+  {
+    contract_id: z.string().describe('The UUID of the contract'),
+  },
+  async ({ contract_id }) => {
+    try {
+      const entries = await apiCall(`/api/contracts/${contract_id}/earnest-money`);
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify(entries, null, 2),
+        }],
+      };
+    } catch (error) {
+      return {
+        content: [{
+          type: 'text',
+          text: `Error: ${error.message}`,
+        }],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  'list_tranche_earnest_credits',
+  'List earnest money credits applied to a tranche',
+  {
+    tranche_id: z.string().describe('The UUID of the tranche'),
+  },
+  async ({ tranche_id }) => {
+    try {
+      const credits = await apiCall(`/api/tranches/${tranche_id}/earnest-credits`);
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify(credits, null, 2),
+        }],
+      };
+    } catch (error) {
+      return {
+        content: [{
+          type: 'text',
+          text: `Error: ${error.message}`,
+        }],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  'get_revenue_chart',
+  'Get monthly revenue and earnest money for a community using actual tranche and EM data, not contract percentage',
+  {
+    community_id: z.string().describe('The UUID of the community'),
+  },
+  async ({ community_id }) => {
+    try {
+      const contracts = await apiCall(`/api/projects/${community_id}/contracts`);
+      const result = {
+        community_id,
+        months: {},
+        contracts: [],
+        totals: { revenue: 0, em: 0, lots: 0 },
+      };
+
+      for (const contract of contracts) {
+        const [tranches, emEntries] = await Promise.all([
+          apiCall(`/api/contracts/${contract.id}/tranches`).then(ts => ts.map(t => ({ ...t, contract_id: contract.id }))),
+          apiCall(`/api/contracts/${contract.id}/earnest-money`).then(em => em.map(e => ({ ...e, contract_id: contract.id }))),
+        ]);
+
+        const creditPromises = tranches.map(t =>
+          apiCall(`/api/tranches/${t.id}/earnest-credits`).then(credits => ({ trancheId: t.id, credits }))
+        );
+        const creditResults = await Promise.all(creditPromises);
+        const creditsByTranche = Object.fromEntries(creditResults.map(r => [r.trancheId, r.credits]));
+
+        const byMonth = {};
+
+        for (const tranche of tranches) {
+          const basePrice = parseFloat(contract.ff_width) * parseFloat(contract.ff_price);
+          const months = monthsBetween(contract.escalator_start, tranche.scheduled_date);
+          const adjPrice = basePrice * (1 + (parseFloat(contract.escalator_rate) / 12) * months);
+          const revenue = adjPrice * parseInt(tranche.lot_count, 10);
+          const credits = creditsByTranche[tranche.id] || [];
+          const totalCredit = credits.reduce((sum, c) => sum + parseFloat(c.amount || 0), 0);
+          const netRevenue = revenue - totalCredit;
+          const mo = formatMonth(tranche.scheduled_date);
+
+          if (!byMonth[mo]) byMonth[mo] = { revenue: 0, em: 0, lots: 0 };
+          byMonth[mo].revenue += netRevenue;
+          byMonth[mo].lots += parseInt(tranche.lot_count, 10);
+
+          if (!result.months[mo]) result.months[mo] = { revenue: 0, em: 0, lots: 0 };
+          result.months[mo].revenue += netRevenue;
+          result.months[mo].lots += parseInt(tranche.lot_count, 10);
+          result.totals.revenue += netRevenue;
+          result.totals.lots += parseInt(tranche.lot_count, 10);
+        }
+
+        for (const em of emEntries) {
+          if (!em.received_date) continue;
+          const mo = formatMonth(em.received_date);
+          const amount = parseFloat(em.amount || 0);
+
+          if (!byMonth[mo]) byMonth[mo] = { revenue: 0, em: 0, lots: 0 };
+          byMonth[mo].em += amount;
+          byMonth[mo].revenue += amount;
+
+          if (!result.months[mo]) result.months[mo] = { revenue: 0, em: 0, lots: 0 };
+          result.months[mo].em += amount;
+          result.months[mo].revenue += amount;
+          result.totals.em += amount;
+          result.totals.revenue += amount;
+        }
+
+        result.contracts.push({
+          contract_id: contract.id,
+          builder_name: contract.builder_name || contract.builder_id,
+          lot_size_label: contract.lot_size_label,
+          by_month: byMonth,
+        });
+      }
+
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify(result, null, 2),
+        }],
+      };
+    } catch (error) {
+      return {
+        content: [{
+          type: 'text',
+          text: `Error: ${error.message}`,
+        }],
+        isError: true,
+      };
+    }
+  }
+);
+
 // ── What-If Scenario Tools ─────────────────────────────────
 
 server.tool(
@@ -388,7 +546,7 @@ server.tool(
       const adjPrice = basePrice * (1 + (escalator_rate / 12) * months);
       const revenue = adjPrice * lot_count;
       const escalatorLift = (adjPrice - basePrice) * lot_count;
-
+      
       return {
         content: [{
           type: 'text',
@@ -419,16 +577,13 @@ server.tool(
 // ── Start Server ───────────────────────────────────────────
 
 async function main() {
-  if (process.stdout.setEncoding) process.stdout.setEncoding('utf8');
-  if (process.stderr.setEncoding) process.stderr.setEncoding('utf8');
-
   console.error('Starting Land Finance MCP Server...');
   console.error(`API Endpoint: ${API_ENDPOINT}`);
   console.error(`API Token: ${API_TOKEN ? 'Set' : 'Not set'}`);
-
+  
   const transport = new StdioServerTransport();
   await server.connect(transport);
-
+  
   console.error('Land Finance MCP Server running on stdio');
 }
 

@@ -4,6 +4,8 @@ import { Anthropic } from '@anthropic-ai/sdk';
 
 const DEFAULT_SYSTEM_PROMPT = `You are a helpful AI assistant. You have access to tools that can read and modify data in the connected application.
 
+When the user asks about revenue, cash flow, or earnest money, use the get_revenue_chart tool. It returns the actual monthly breakdown using tranche data and real earnest_money records, not the contract's em_pct estimate. Do not calculate earnest money as a percentage of contract value.
+
 When answering, be concise but include relevant numbers. If you perform an action (create, update, etc.), summarize what changed. If you need more context, ask the user for the missing details before calling a tool.`;
 
 function buildApiTokenEnv(config, userToken) {

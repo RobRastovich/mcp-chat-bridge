@@ -409,6 +409,39 @@ server.tool(
 );
 
 server.tool(
+  'create_earnest_money',
+  'Record a new earnest money payment for a contract',
+  {
+    contract_id: z.string().describe('The UUID of the contract'),
+    amount: z.number().describe('Earnest money amount'),
+    received_date: z.string().describe('Date received (YYYY-MM-DD)'),
+    notes: z.string().optional().describe('Optional notes, e.g., payment method or check number'),
+  },
+  async ({ contract_id, amount, received_date, notes }) => {
+    try {
+      const entry = await apiCall(`/api/contracts/${contract_id}/earnest-money`, {
+        method: 'POST',
+        body: JSON.stringify({ amount, received_date, notes: notes || '' }),
+      });
+      return {
+        content: [{
+          type: 'text',
+          text: `Earnest money recorded successfully:\n${JSON.stringify(entry, null, 2)}`,
+        }],
+      };
+    } catch (error) {
+      return {
+        content: [{
+          type: 'text',
+          text: `Error: ${error.message}`,
+        }],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
   'list_tranche_earnest_credits',
   'List earnest money credits applied to a tranche',
   {
@@ -421,6 +454,37 @@ server.tool(
         content: [{
           type: 'text',
           text: JSON.stringify(credits, null, 2),
+        }],
+      };
+    } catch (error) {
+      return {
+        content: [{
+          type: 'text',
+          text: `Error: ${error.message}`,
+        }],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  'create_tranche_earnest_credit',
+  'Apply an earnest money credit to a tranche (take down)',
+  {
+    tranche_id: z.string().describe('The UUID of the tranche'),
+    amount: z.number().describe('Credit amount'),
+  },
+  async ({ tranche_id, amount }) => {
+    try {
+      const credit = await apiCall(`/api/tranches/${tranche_id}/earnest-credits`, {
+        method: 'POST',
+        body: JSON.stringify({ amount }),
+      });
+      return {
+        content: [{
+          type: 'text',
+          text: `Earnest money credit applied successfully:\n${JSON.stringify(credit, null, 2)}`,
         }],
       };
     } catch (error) {

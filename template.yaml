@@ -17,7 +17,7 @@ Parameters:
   AnthropicModel:
     Type: String
     Description: Claude model
-    Default: claude-3-5-sonnet-20241022
+    Default: claude-sonnet-4-5-20250929
   LandFinanceApiEndpoint:
     Type: String
     Description: Land Finance API endpoint URL

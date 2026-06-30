@@ -21,12 +21,19 @@ async function apiCall(endpoint, options = {}) {
     headers,
   });
 
+  const text = await response.text();
+
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ message: response.statusText }));
-    throw new Error(error.message || `API error: ${response.status}`);
+    let message = response.statusText;
+    try { message = JSON.parse(text).message || message; } catch {}
+    throw new Error(`API error: ${response.status} ${message}`);
   }
 
-  return response.json();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`Invalid JSON from API: ${text.slice(0, 200)}`);
+  }
 }
 
 // Create MCP server
@@ -43,7 +50,7 @@ server.tool(
   {},
   async () => {
     try {
-      const communities = await apiCall('/api/projects');
+      const communities = await apiCall('/api/communities');
       return {
         content: [{
           type: 'text',
@@ -70,7 +77,7 @@ server.tool(
   },
   async ({ community_id }) => {
     try {
-      const community = await apiCall(`/api/projects/${community_id}`);
+      const community = await apiCall(`/api/communities/${community_id}`);
       return {
         content: [{
           type: 'text',
@@ -99,7 +106,7 @@ server.tool(
   },
   async ({ name, location, description }) => {
     try {
-      const community = await apiCall('/api/projects', {
+      const community = await apiCall('/api/communities', {
         method: 'POST',
         body: JSON.stringify({ name, location, description }),
       });
@@ -131,7 +138,7 @@ server.tool(
   },
   async ({ community_id, name, description }) => {
     try {
-      const community = await apiCall(`/api/projects/${community_id}`, {
+      const community = await apiCall(`/api/communities/${community_id}`, {
         method: 'PUT',
         body: JSON.stringify({ name, description }),
       });
@@ -168,7 +175,7 @@ server.tool(
   },
   async ({ community_id, name, contact_name, contact_email, contact_phone, notes }) => {
     try {
-      const builder = await apiCall(`/api/projects/${community_id}/builders`, {
+      const builder = await apiCall(`/api/communities/${community_id}/builders`, {
         method: 'POST',
         body: JSON.stringify({ name, contact_name, contact_email, contact_phone, notes }),
       });
@@ -200,7 +207,7 @@ server.tool(
   },
   async ({ community_id }) => {
     try {
-      const contracts = await apiCall(`/api/projects/${community_id}/contracts`);
+      const contracts = await apiCall(`/api/communities/${community_id}/contracts`);
       return {
         content: [{
           type: 'text',
@@ -236,7 +243,7 @@ server.tool(
   },
   async ({ community_id, builder_id, lot_size_label, ff_width, ff_price, total_qty, escalator_rate, escalator_start, em_pct, notes }) => {
     try {
-      const contract = await apiCall(`/api/projects/${community_id}/contracts`, {
+      const contract = await apiCall(`/api/communities/${community_id}/contracts`, {
         method: 'POST',
         body: JSON.stringify({
           builder_id,
@@ -412,6 +419,9 @@ server.tool(
 // ── Start Server ───────────────────────────────────────────
 
 async function main() {
+  if (process.stdout.setEncoding) process.stdout.setEncoding('utf8');
+  if (process.stderr.setEncoding) process.stderr.setEncoding('utf8');
+
   console.error('Starting Land Finance MCP Server...');
   console.error(`API Endpoint: ${API_ENDPOINT}`);
   console.error(`API Token: ${API_TOKEN ? 'Set' : 'Not set'}`);
